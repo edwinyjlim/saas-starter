@@ -87,7 +87,11 @@ function PricingCard({
       </ul>
       <form action={checkoutAction}>
         <input type="hidden" name="priceId" value={priceId} />
-        <SubmitButton />
+        <SubmitButton
+          planName={name}
+          billingInterval={interval}
+          trialDays={trialDays}
+        />
       </form>
     </div>
   );
