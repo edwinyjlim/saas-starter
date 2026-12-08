@@ -3,8 +3,23 @@
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { useFormStatus } from 'react-dom';
+import posthog from 'posthog-js';
 
-export function SubmitButton() {
+const isPostHogConfigured = Boolean(
+  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()
+);
+
+type SubmitButtonProps = {
+  planName: string;
+  billingInterval: string;
+  trialDays: number;
+};
+
+export function SubmitButton({
+  planName,
+  billingInterval,
+  trialDays
+}: SubmitButtonProps) {
   const { pending } = useFormStatus();
 
   return (
@@ -13,6 +28,15 @@ export function SubmitButton() {
       disabled={pending}
       variant="outline"
       className="w-full rounded-full"
+      onClick={() => {
+        if (isPostHogConfigured) {
+          posthog.capture('checkout_started', {
+            plan_name: planName,
+            billing_interval: billingInterval,
+            trial_days: trialDays
+          });
+        }
+      }}
     >
       {pending ? (
         <>

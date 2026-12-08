@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { use, useState, Suspense } from 'react';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import { Button } from '@/components/ui/button';
 import { CircleIcon, Home, LogOut } from 'lucide-react';
 import {
@@ -15,16 +15,51 @@ import { signOut } from '@/app/(login)/actions';
 import { useRouter } from 'next/navigation';
 import { User } from '@/lib/db/schema';
 import useSWR, { mutate } from 'swr';
+import posthog from 'posthog-js';
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
+const isPostHogConfigured = Boolean(
+  process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()
+);
 
 function UserMenu() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { data: user } = useSWR<User>('/api/user', fetcher);
   const router = useRouter();
+  const identifiedUserId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!user || !isPostHogConfigured) {
+      return;
+    }
+
+    const distinctId = String(user.id);
+    if (identifiedUserId.current === distinctId) {
+      return;
+    }
+
+    // Clear the previous identity before identifying a different account in this browser.
+    if (identifiedUserId.current) {
+      posthog.reset();
+    }
+
+    // The database primary key is stable; person properties may contain user PII.
+    posthog.identify(distinctId, {
+      email: user.email,
+      name: user.name || undefined,
+      role: user.role
+    });
+    identifiedUserId.current = distinctId;
+  }, [user]);
 
   async function handleSignOut() {
+    if (isPostHogConfigured) {
+      posthog.capture('user_signed_out');
+    }
     await signOut();
+    if (isPostHogConfigured) {
+      posthog.reset();
+    }
     mutate('/api/user');
     router.push('/');
   }
